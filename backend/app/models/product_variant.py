@@ -34,7 +34,20 @@ class ProductVariant(Base):
     product = relationship("Product", back_populates="variants")
 
     packaging_options = relationship(
-      "ProductPackaging",
-       back_populates="variant",
-       cascade="all, delete-orphan"
-)
+        "ProductPackaging",
+        back_populates="variant",
+        cascade="all, delete-orphan"
+    )
+
+    inventory = relationship(
+        "Inventory",
+        back_populates="variant",
+        uselist=False,
+        cascade="all, delete-orphan"
+    )
+
+    stock_transactions = relationship(
+        "StockTransaction",
+        back_populates="variant",
+        cascade="all, delete-orphan"
+    )

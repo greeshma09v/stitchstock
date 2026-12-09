@@ -1,11 +1,11 @@
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.api.utils import commit_or_409, safe_delete_or_deactivate
 from app.db.database import get_db
 from app.models.category import Category
-from app.schemas.category import CategoryCreate, CategoryUpdate, CategoryResponse
-
+from app.models.product import Product
+from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
 
 router = APIRouter(
     prefix="/categories",
@@ -13,10 +13,8 @@ router = APIRouter(
 )
 
 
-# Create a category
 @router.post("/", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
 def create_category(category: CategoryCreate, db: Session = Depends(get_db)):
-
     existing_category = db.query(Category).filter(
         Category.name == category.name
     ).first()
@@ -30,23 +28,22 @@ def create_category(category: CategoryCreate, db: Session = Depends(get_db)):
     new_category = Category(**category.model_dump())
 
     db.add(new_category)
-    db.commit()
+    commit_or_409(db, detail="Category already exists")
     db.refresh(new_category)
 
     return new_category
 
 
-# Get all categories
 @router.get("/", response_model=list[CategoryResponse])
-def get_categories(db: Session = Depends(get_db)):
+def get_categories(active_only: bool = False, db: Session = Depends(get_db)):
+    query = db.query(Category)
+    if active_only:
+        query = query.filter(Category.is_active.is_(True))
+    return query.order_by(Category.id).all()
 
-    return db.query(Category).order_by(Category.id).all()
 
-
-# Get a category by ID
 @router.get("/{category_id}", response_model=CategoryResponse)
 def get_category(category_id: int, db: Session = Depends(get_db)):
-
     category = db.query(Category).filter(
         Category.id == category_id
     ).first()
@@ -60,14 +57,12 @@ def get_category(category_id: int, db: Session = Depends(get_db)):
     return category
 
 
-# Update a category
 @router.put("/{category_id}", response_model=CategoryResponse)
 def update_category(
     category_id: int,
     category_data: CategoryUpdate,
     db: Session = Depends(get_db)
 ):
-
     category = db.query(Category).filter(
         Category.id == category_id
     ).first()
@@ -95,16 +90,14 @@ def update_category(
     for key, value in update_data.items():
         setattr(category, key, value)
 
-    db.commit()
+    commit_or_409(db, detail="Category name already exists")
     db.refresh(category)
 
     return category
 
 
-# Delete a category
 @router.delete("/{category_id}")
 def delete_category(category_id: int, db: Session = Depends(get_db)):
-
     category = db.query(Category).filter(
         Category.id == category_id
     ).first()
@@ -115,7 +108,13 @@ def delete_category(category_id: int, db: Session = Depends(get_db)):
             detail="Category not found"
         )
 
-    db.delete(category)
-    db.commit()
+    is_referenced = db.query(Product.id).filter(
+        Product.category_id == category_id
+    ).first() is not None
 
-    return {"message": "Category deleted successfully"}
+    return safe_delete_or_deactivate(
+        db=db,
+        record=category,
+        is_referenced=is_referenced,
+        entity_label="Category",
+    )

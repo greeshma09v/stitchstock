@@ -28,6 +28,13 @@ class Product(Base):
         nullable=False
     )
 
+    supplier_id = Column(
+        Integer,
+        ForeignKey("suppliers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+
     is_active = Column(Boolean, default=True, nullable=False)
 
     created_at = Column(
@@ -41,6 +48,8 @@ class Product(Base):
         cascade="all, delete-orphan"
     )
 
-    category = relationship("Category")
+    category = relationship("Category", back_populates="products")
 
-    base_unit = relationship("Unit")
+    base_unit = relationship("Unit", back_populates="products")
+
+    supplier = relationship("Supplier", back_populates="products")

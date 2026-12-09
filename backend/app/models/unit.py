@@ -1,5 +1,6 @@
 
 from sqlalchemy import Column, Integer, String, Boolean
+from sqlalchemy.orm import relationship
 
 from app.db.base import Base
 
@@ -16,3 +17,6 @@ class Unit(Base):
     unit_type = Column(String(30), nullable=False)
 
     is_active = Column(Boolean, default=True, nullable=False)
+
+    products = relationship("Product", back_populates="base_unit")
+

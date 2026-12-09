@@ -1,0 +1,1 @@
+# StitchStock MCP package
