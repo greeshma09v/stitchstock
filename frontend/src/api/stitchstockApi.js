@@ -4,6 +4,20 @@ export const stitchstockApi = {
   // System
   getHealth: () => apiRequest('/health'),
 
+  // Auth & Users
+  login: (username, password) =>
+    apiRequest('/auth/login', { method: 'POST', body: { username, password } }),
+  getMe: () => apiRequest('/auth/me'),
+  changePassword: (currentPassword, newPassword) =>
+    apiRequest('/auth/change-password', {
+      method: 'POST',
+      body: { current_password: currentPassword, new_password: newPassword },
+    }),
+  getUsers: () => apiRequest('/users/'),
+  createUser: (payload) => apiRequest('/users/', { method: 'POST', body: payload }),
+  updateUser: (id, payload) =>
+    apiRequest(`/users/${id}`, { method: 'PUT', body: payload }),
+
   // Categories
   getCategories: (activeOnly = false) =>
     apiRequest('/categories/', { params: { active_only: activeOnly } }),

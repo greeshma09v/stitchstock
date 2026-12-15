@@ -16,9 +16,23 @@ Ensure `backend/.env` is configured (see `backend/.env.example`):
 ```env
 DATABASE_URL=postgresql+psycopg://username:password@host:5432/stitchstock_db?sslmode=require
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+JWT_SECRET=<long random secret>
+MCP_API_KEY=<another long random secret>
 MCP_ALLOWED_HOSTS=*
 MCP_STATELESS=false
 ```
+
+## Authentication
+
+The HTTP endpoint at `/mcp` requires `MCP_API_KEY`. If the key is not set, `/mcp` answers `503` and is effectively off.
+Clients can send the key in either of two ways:
+
+- Header (preferred): `Authorization: Bearer <MCP_API_KEY>`
+- URL (for clients that only accept a URL, such as Claude.ai custom connectors): `https://<host>/mcp?key=<MCP_API_KEY>`
+
+The URL form ends up in server access logs, so rotate the key if those logs are shared. The local `stdio` transport needs no key, because it only runs on your own machine.
+
+Stock movements made through MCP show as **MCP / system** in the dashboard's transaction history.
 
 ## 2. Server Startup Commands
 
@@ -88,13 +102,14 @@ Edit `claude_desktop_config.json`:
 ### Remote / Public Streamable HTTP
 Once deployed publicly over HTTPS (for example `https://your-api.onrender.com/mcp`):
 - In **Claude.ai / Claude Desktop Custom Connectors**, add the remote MCP server URL:
-  `https://<your-public-backend-domain>/mcp`
-- Or bridge via `npx mcp-remote https://<your-public-backend-domain>/mcp` in `claude_desktop_config.json`.
+  `https://<your-public-backend-domain>/mcp?key=<MCP_API_KEY>`
+- Or bridge via `npx mcp-remote https://<your-public-backend-domain>/mcp --header "Authorization: Bearer <MCP_API_KEY>"` in `claude_desktop_config.json`.
 
 ## 5. Public Deployment Configuration
 
 - Set `DATABASE_URL` to your PostgreSQL connection string.
 - Set `CORS_ORIGINS` to your deployed frontend URL(s) (e.g. `https://stitchstock.vercel.app`).
+- Set `JWT_SECRET` and `MCP_API_KEY` to two different long random secrets.
 - Set `MCP_ALLOWED_HOSTS` to your deployed backend hostname (or `*` for flexible reverse-proxy hosting).
 - Set `MCP_STATELESS=true` if deploying behind multiple stateless worker instances without sticky sessions; keep `false` for standard single-instance deployments.
 - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`

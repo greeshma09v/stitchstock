@@ -7,6 +7,7 @@ from app.models.product_variant import ProductVariant
 from app.models.stock_transaction import StockTransaction, StockTransactionType
 from app.models.supplier import Supplier
 from app.models.unit import Unit
+from app.models.user import User, UserRole
 
 __all__ = [
     "Category",
@@ -19,4 +20,6 @@ __all__ = [
     "StockTransactionType",
     "Supplier",
     "Unit",
+    "User",
+    "UserRole",
 ]

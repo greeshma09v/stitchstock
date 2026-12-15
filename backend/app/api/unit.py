@@ -3,10 +3,13 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.utils import commit_or_409, safe_delete_or_deactivate
+from app.api.deps import require_owner
 from app.db.database import get_db
 from app.models.product import Product
 from app.models.unit import Unit
 from app.schemas.unit import UnitCreate, UnitResponse, UnitUpdate
+
+OWNER_ONLY = [Depends(require_owner)]
 
 router = APIRouter(
     prefix="/units",
@@ -14,7 +17,7 @@ router = APIRouter(
 )
 
 
-@router.post("/", response_model=UnitResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=UnitResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 def create_unit(unit: UnitCreate, db: Session = Depends(get_db)):
     existing_unit = db.query(Unit).filter(
         or_(
@@ -66,7 +69,7 @@ def get_unit(unit_id: int, db: Session = Depends(get_db)):
     return unit
 
 
-@router.put("/{unit_id}", response_model=UnitResponse)
+@router.put("/{unit_id}", response_model=UnitResponse, dependencies=OWNER_ONLY)
 def update_unit(
     unit_id: int,
     unit_data: UnitUpdate,
@@ -115,7 +118,7 @@ def update_unit(
     return unit
 
 
-@router.delete("/{unit_id}")
+@router.delete("/{unit_id}", dependencies=OWNER_ONLY)
 def delete_unit(unit_id: int, db: Session = Depends(get_db)):
     unit = db.query(Unit).filter(
         Unit.id == unit_id

@@ -1,15 +1,55 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { stitchstockApi } from './api/stitchstockApi'
+import { AuthProvider, useAuth } from './auth/AuthContext'
 import Layout from './components/Layout'
+import { LoadingState } from './components/UiComponents'
 import DashboardPage from './pages/DashboardPage'
 import InventoryPage from './pages/InventoryPage'
+import LoginPage from './pages/LoginPage'
 import ProductsPage from './pages/ProductsPage'
 import StockManagementPage from './pages/StockManagementPage'
 import SuppliersPage from './pages/SuppliersPage'
 import TransactionsPage from './pages/TransactionsPage'
+import UsersPage from './pages/UsersPage'
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
+  )
+}
+
+function AuthGate() {
+  const { status, retry } = useAuth()
+
+  if (status === 'checking') {
+    return <LoadingState message="Connecting to StitchStock..." />
+  }
+  if (status === 'offline') {
+    return (
+      <div className="login-shell">
+        <div className="login-card">
+          <div className="login-title">Can't reach the server</div>
+          <p className="muted">
+            The StitchStock backend isn't responding. If it was idle, it may take up to a minute to wake up.
+          </p>
+          <button type="button" className="btn btn-primary btn-block" onClick={retry}>
+            Try Again
+          </button>
+        </div>
+      </div>
+    )
+  }
+  if (status !== 'signed-in') {
+    return <LoginPage />
+  }
+  return <SignedInApp />
+}
+
+function SignedInApp() {
+  const { isOwner } = useAuth()
   const [refreshSignal, setRefreshSignal] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   const [apiHealthy, setApiHealthy] = useState(null)
@@ -94,6 +134,7 @@ export default function App() {
             path="/transactions"
             element={<TransactionsPage refreshSignal={refreshSignal} />}
           />
+          {isOwner ? <Route path="/users" element={<UsersPage />} /> : null}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

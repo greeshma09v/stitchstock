@@ -2,10 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.utils import commit_or_409, safe_delete_or_deactivate
+from app.api.deps import require_owner
 from app.db.database import get_db
 from app.models.category import Category
 from app.models.product import Product
 from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
+
+OWNER_ONLY = [Depends(require_owner)]
 
 router = APIRouter(
     prefix="/categories",
@@ -13,7 +16,7 @@ router = APIRouter(
 )
 
 
-@router.post("/", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 def create_category(category: CategoryCreate, db: Session = Depends(get_db)):
     existing_category = db.query(Category).filter(
         Category.name == category.name
@@ -57,7 +60,7 @@ def get_category(category_id: int, db: Session = Depends(get_db)):
     return category
 
 
-@router.put("/{category_id}", response_model=CategoryResponse)
+@router.put("/{category_id}", response_model=CategoryResponse, dependencies=OWNER_ONLY)
 def update_category(
     category_id: int,
     category_data: CategoryUpdate,
@@ -96,7 +99,7 @@ def update_category(
     return category
 
 
-@router.delete("/{category_id}")
+@router.delete("/{category_id}", dependencies=OWNER_ONLY)
 def delete_category(category_id: int, db: Session = Depends(get_db)):
     category = db.query(Category).filter(
         Category.id == category_id
