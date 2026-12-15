@@ -1,3 +1,6 @@
+import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   CheckCircle2,
@@ -5,27 +8,28 @@ import {
   X,
 } from 'lucide-react'
 
-export function StatCard({ label, value, icon: Icon, tone = 'primary', hint }) {
-  const iconClass =
-    tone === 'warning'
-      ? 'stat-icon warning'
-      : tone === 'danger'
-        ? 'stat-icon danger'
-        : 'stat-icon'
-
-  return (
-    <div className="stat-card">
+export function StatCard({ label, value, icon: Icon, tone = 'primary', hint, to }) {
+  const iconClass = tone === 'primary' ? 'stat-icon' : `stat-icon ${tone}`
+  const content = (
+    <>
       <div>
         <div className="stat-label">{label}</div>
         <div className="stat-value">{value}</div>
-        {hint ? <div className="card-subtitle">{hint}</div> : null}
+        {hint ? <div className="stat-hint">{hint}</div> : null}
       </div>
       {Icon ? (
         <div className={iconClass}>
-          <Icon size={20} />
+          <Icon size={19} />
         </div>
       ) : null}
-    </div>
+    </>
+  )
+  return to ? (
+    <Link to={to} className="stat-card">
+      {content}
+    </Link>
+  ) : (
+    <div className="stat-card">{content}</div>
   )
 }
 
@@ -45,58 +49,115 @@ export function LoadingState({ message = 'Loading data...' }) {
 export function EmptyState({ title = 'No records found', description }) {
   return (
     <div className="state-box">
-      <PackageOpen size={28} strokeWidth={1.6} />
+      <div className="state-icon">
+        <PackageOpen size={24} strokeWidth={1.7} />
+      </div>
       <strong style={{ color: 'var(--text-primary)' }}>{title}</strong>
       {description ? <span>{description}</span> : null}
     </div>
   )
 }
 
-export function ErrorAlert({ message, onDismiss }) {
+function getToastRoot() {
+  let root = document.getElementById('toast-root')
+  if (!root) {
+    root = document.createElement('div')
+    root.id = 'toast-root'
+    root.className = 'toast-stack'
+    document.body.appendChild(root)
+  }
+  return root
+}
+
+function useLatest(value) {
+  const ref = useRef(value)
+  useEffect(() => {
+    ref.current = value
+  })
+  return ref
+}
+
+function Alert({ kind, icon: Icon, message, onDismiss, inline, autoHideMs }) {
+  const dismissRef = useLatest(onDismiss)
+  const canDismiss = Boolean(onDismiss)
+
+  useEffect(() => {
+    if (!message || inline || !canDismiss || !autoHideMs) return undefined
+    const timer = setTimeout(() => dismissRef.current?.(), autoHideMs)
+    return () => clearTimeout(timer)
+  }, [message, inline, canDismiss, autoHideMs, dismissRef])
+
   if (!message) return null
-  return (
-    <div className="alert alert-error" role="alert">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <AlertCircle size={17} />
+
+  const body = (
+    <div
+      className={`alert alert-${kind}${inline ? '' : ' toast'}`}
+      role={kind === 'error' ? 'alert' : 'status'}
+    >
+      <div className="alert-body">
+        <Icon size={17} />
         <span>{message}</span>
       </div>
       {onDismiss ? (
         <button
           type="button"
-          className="btn btn-sm btn-secondary"
+          className="alert-close"
           onClick={onDismiss}
-          aria-label="Dismiss error"
+          aria-label="Dismiss"
         >
-          <X size={14} />
+          <X size={15} />
         </button>
       ) : null}
     </div>
   )
+
+  // Toasts float above everything (including open dialogs) so they are always seen.
+  return inline ? body : createPortal(body, getToastRoot())
 }
 
-export function SuccessAlert({ message, onDismiss }) {
-  if (!message) return null
+export function ErrorAlert({ message, onDismiss, inline = false }) {
   return (
-    <div className="alert alert-success" role="status">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <CheckCircle2 size={17} />
-        <span>{message}</span>
-      </div>
-      {onDismiss ? (
-        <button
-          type="button"
-          className="btn btn-sm btn-secondary"
-          onClick={onDismiss}
-          aria-label="Dismiss notice"
-        >
-          <X size={14} />
-        </button>
-      ) : null}
-    </div>
+    <Alert
+      kind="error"
+      icon={AlertCircle}
+      message={message}
+      onDismiss={onDismiss}
+      inline={inline}
+      autoHideMs={9000}
+    />
+  )
+}
+
+export function SuccessAlert({ message, onDismiss, inline = false }) {
+  return (
+    <Alert
+      kind="success"
+      icon={CheckCircle2}
+      message={message}
+      onDismiss={onDismiss}
+      inline={inline}
+      autoHideMs={4500}
+    />
   )
 }
 
 export function Modal({ open, title, onClose, children }) {
+  const closeRef = useLatest(onClose)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') closeRef.current()
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, closeRef])
+
   if (!open) return null
   return (
     <div
@@ -113,11 +174,11 @@ export function Modal({ open, title, onClose, children }) {
           <h3 className="card-title">{title}</h3>
           <button
             type="button"
-            className="btn btn-sm btn-secondary"
+            className="btn btn-sm btn-ghost btn-icon"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label="Close"
           >
-            <X size={15} />
+            <X size={17} />
           </button>
         </div>
         <div className="modal-body">{children}</div>

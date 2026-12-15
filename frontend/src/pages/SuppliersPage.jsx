@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Edit2, Eye, Plus, Power, Search } from 'lucide-react'
 import { stitchstockApi } from '../api/stitchstockApi'
+import { useAuth } from '../auth/AuthContext'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import {
   EmptyState,
   ErrorAlert,
@@ -21,8 +23,11 @@ const EMPTY_SUPPLIER = {
 }
 
 export default function SuppliersPage({ refreshSignal, onDataChanged }) {
+  const { isOwner } = useAuth()
   const [suppliers, setSuppliers] = useState([])
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search)
+  const requestSeq = useRef(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -34,19 +39,22 @@ export default function SuppliersPage({ refreshSignal, onDataChanged }) {
   const [detailSupplier, setDetailSupplier] = useState(null)
 
   const loadSuppliers = useCallback(async () => {
+    const seq = ++requestSeq.current
     setError('')
     try {
       const data = await stitchstockApi.getSuppliers({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         activeOnly: false,
       })
+      if (seq !== requestSeq.current) return // a newer search already replied
       setSuppliers(data)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err.message || 'Failed to load suppliers.')
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
-  }, [search])
+  }, [debouncedSearch])
 
   useEffect(() => {
     loadSuppliers()
@@ -139,14 +147,16 @@ export default function SuppliersPage({ refreshSignal, onDataChanged }) {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={openCreateModal}
-            >
-              <Plus size={16} />
-              <span>Add Supplier</span>
-            </button>
+            {isOwner ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={openCreateModal}
+              >
+                <Plus size={16} />
+                <span>Add Supplier</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -159,7 +169,7 @@ export default function SuppliersPage({ refreshSignal, onDataChanged }) {
           />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="responsive-table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -173,20 +183,20 @@ export default function SuppliersPage({ refreshSignal, onDataChanged }) {
               <tbody>
                 {suppliers.map((sup) => (
                   <tr key={sup.id}>
-                    <td>
+                    <td className="cell-primary" data-label="Name">
                       <strong>{sup.name}</strong>
                     </td>
-                    <td>{sup.phone || '—'}</td>
-                    <td>{sup.email || '—'}</td>
-                    <td className="mono">{sup.gst_number || '—'}</td>
-                    <td>
+                    <td data-label="Phone">{sup.phone || '—'}</td>
+                    <td data-label="Email">{sup.email || '—'}</td>
+                    <td className="mono" data-label="GST Number">{sup.gst_number || '—'}</td>
+                    <td data-label="Status">
                       <StatusBadge
                         variant={sup.is_active ? 'success' : 'neutral'}
                       >
                         {sup.is_active ? 'Active' : 'Inactive'}
                       </StatusBadge>
                     </td>
-                    <td>
+                    <td className="cell-actions" data-label="Actions">
                       <div className="row-actions">
                         <button
                           type="button"
@@ -196,15 +206,17 @@ export default function SuppliersPage({ refreshSignal, onDataChanged }) {
                           <Eye size={13} />
                           <span>Details</span>
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => openEditModal(sup)}
-                        >
-                          <Edit2 size={13} />
-                          <span>Edit</span>
-                        </button>
-                        {sup.is_active ? (
+                        {isOwner ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => openEditModal(sup)}
+                          >
+                            <Edit2 size={13} />
+                            <span>Edit</span>
+                          </button>
+                        ) : null}
+                        {isOwner && sup.is_active ? (
                           <button
                             type="button"
                             className="btn btn-danger-outline btn-sm"
