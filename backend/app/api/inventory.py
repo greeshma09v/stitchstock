@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user, require_owner
 from app.db.database import get_db
+from app.models.user import User
 from app.models.stock_transaction import StockTransactionType
 from app.schemas.inventory import (
     InventoryDetailResponse,
@@ -77,18 +79,30 @@ def get_all_transactions(
 
 
 @router.post("/stock-in", response_model=InventoryDetailResponse)
-def stock_in(payload: StockInRequest, db: Session = Depends(get_db)):
-    return inventory_service.stock_in(db, payload)
+def stock_in(
+    payload: StockInRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return inventory_service.stock_in(db, payload, actor_id=user.id)
 
 
 @router.post("/stock-out", response_model=InventoryDetailResponse)
-def stock_out(payload: StockOutRequest, db: Session = Depends(get_db)):
-    return inventory_service.stock_out(db, payload)
+def stock_out(
+    payload: StockOutRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return inventory_service.stock_out(db, payload, actor_id=user.id)
 
 
 @router.post("/adjust", response_model=InventoryDetailResponse)
-def adjust_stock(payload: StockAdjustRequest, db: Session = Depends(get_db)):
-    return inventory_service.adjust_stock(db, payload)
+def adjust_stock(
+    payload: StockAdjustRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_owner),
+):
+    return inventory_service.adjust_stock(db, payload, actor_id=user.id)
 
 
 @router.get("/{variant_id}", response_model=InventoryDetailResponse)
@@ -96,7 +110,11 @@ def get_variant_inventory(variant_id: int, db: Session = Depends(get_db)):
     return inventory_service.get_variant_inventory(db, variant_id)
 
 
-@router.put("/{variant_id}/threshold", response_model=InventoryDetailResponse)
+@router.put(
+    "/{variant_id}/threshold",
+    response_model=InventoryDetailResponse,
+    dependencies=[Depends(require_owner)],
+)
 def update_min_stock(
     variant_id: int,
     payload: InventoryThresholdUpdate,

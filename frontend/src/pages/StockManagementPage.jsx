@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUpRight, Sliders } from 'lucide-react'
 import { stitchstockApi } from '../api/stitchstockApi'
+import { useAuth } from '../auth/AuthContext'
 import {
   EmptyState,
   ErrorAlert,
@@ -13,8 +14,13 @@ import {
 } from '../components/UiComponents'
 
 export default function StockManagementPage({ refreshSignal, onDataChanged }) {
+  const { isOwner } = useAuth()
   const [searchParams] = useSearchParams()
   const initialVariantId = searchParams.get('variantId') || ''
+  const requestedTab = searchParams.get('tab')
+  const [mobileTab, setMobileTab] = useState(
+    ['in', 'out', 'adjust'].includes(requestedTab) ? requestedTab : 'in',
+  )
 
   const [inventory, setInventory] = useState([])
   const [products, setProducts] = useState([])
@@ -211,6 +217,7 @@ export default function StockManagementPage({ refreshSignal, onDataChanged }) {
     )
   }
 
+  const activeTab = !isOwner && mobileTab === 'adjust' ? 'in' : mobileTab
   const inPackagings = packagingByVariant.get(String(inForm.variant_id)) || []
   const outPackagings = packagingByVariant.get(String(outForm.variant_id)) || []
   const adjSelected = inventoryByVariant.get(String(adjForm.variant_id))
@@ -220,9 +227,28 @@ export default function StockManagementPage({ refreshSignal, onDataChanged }) {
       <ErrorAlert message={error} onDismiss={() => setError('')} />
       <SuccessAlert message={success} onDismiss={() => setSuccess('')} />
 
+      <div className="segmented" role="tablist" aria-label="Movement type">
+        {[
+          ['in', 'Stock In'],
+          ['out', 'Stock Out'],
+          ...(isOwner ? [['adjust', 'Adjust']] : []),
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === key}
+            className={activeTab === key ? 'active' : ''}
+            onClick={() => setMobileTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="three-col-grid">
         {/* Stock In */}
-        <section className="card">
+        <section className={`card stock-card ${activeTab === 'in' ? 'is-active' : ''}`}>
           <div className="card-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <ArrowDownLeft size={18} color="var(--success)" />
@@ -347,7 +373,7 @@ export default function StockManagementPage({ refreshSignal, onDataChanged }) {
         </section>
 
         {/* Stock Out */}
-        <section className="card">
+        <section className={`card stock-card ${activeTab === 'out' ? 'is-active' : ''}`}>
           <div className="card-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <ArrowUpRight size={18} color="var(--danger)" />
@@ -450,40 +476,41 @@ export default function StockManagementPage({ refreshSignal, onDataChanged }) {
           </form>
         </section>
 
-        {/* Stock Adjustment */}
-        <section className="card">
-          <div className="card-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sliders size={18} color="var(--info)" />
-              <div>
-                <h2 className="card-title">Stock Adjustment</h2>
-                <p className="card-subtitle">Set exact physical count</p>
+        {/* Stock Adjustment (owner only) */}
+        {isOwner ? (
+          <section className={`card stock-card ${activeTab === 'adjust' ? 'is-active' : ''}`}>
+            <div className="card-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Sliders size={18} color="var(--info)" />
+                <div>
+                  <h2 className="card-title">Stock Adjustment</h2>
+                  <p className="card-subtitle">Set exact physical count</p>
+                </div>
               </div>
+              <StatusBadge variant="info">ADJUSTMENT</StatusBadge>
             </div>
-            <StatusBadge variant="info">ADJUSTMENT</StatusBadge>
-          </div>
-          <form onSubmit={handleAdjust} className="card-body form-grid">
-            <div className="form-group full">
-              <label className="form-label" htmlFor="adj-variant">
-                Product / Variant *
-              </label>
-              <select
-                id="adj-variant"
-                required
-                className="form-control"
-                value={adjForm.variant_id}
-                onChange={(e) =>
-                  setAdjForm({ ...adjForm, variant_id: e.target.value })
-                }
-              >
-                {renderVariantOptions()}
-              </select>
-              {adjSelected ? (
-                <span className="muted" style={{ fontSize: 12 }}>
-                  Current: {formatQty(adjSelected.quantity_on_hand)}{' '}
-                  {adjSelected.unit_abbreviation || ''} · Min:{' '}
-                  {formatQty(adjSelected.min_stock_level)}
-                </span>
+            <form onSubmit={handleAdjust} className="card-body form-grid">
+              <div className="form-group full">
+                <label className="form-label" htmlFor="adj-variant">
+                  Product / Variant *
+                </label>
+                <select
+                  id="adj-variant"
+                  required
+                  className="form-control"
+                  value={adjForm.variant_id}
+                  onChange={(e) =>
+                    setAdjForm({ ...adjForm, variant_id: e.target.value })
+                  }
+                >
+                  {renderVariantOptions()}
+                </select>
+                {adjSelected ? (
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    Current: {formatQty(adjSelected.quantity_on_hand)}{' '}
+                    {adjSelected.unit_abbreviation || ''} · Min:{' '}
+                    {formatQty(adjSelected.min_stock_level)}
+                  </span>
               ) : null}
             </div>
 
@@ -553,6 +580,7 @@ export default function StockManagementPage({ refreshSignal, onDataChanged }) {
             </div>
           </form>
         </section>
+        ) : null}
       </div>
     </>
   )

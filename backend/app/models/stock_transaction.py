@@ -63,6 +63,13 @@ class StockTransaction(Base):
 
     notes = Column(String(500), nullable=True)
 
+    created_by_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -73,6 +80,8 @@ class StockTransaction(Base):
     variant = relationship("ProductVariant", back_populates="stock_transactions")
 
     supplier = relationship("Supplier", back_populates="stock_transactions")
+
+    created_by = relationship("User")
 
     @validates("transaction_type")
     def validate_transaction_type(self, key: str, value: str | StockTransactionType) -> str:

@@ -1,6 +1,31 @@
 const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '')
 
+const TOKEN_KEY = 'stitchstock.token'
+let unauthorizedHandler = null
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Storage unavailable (e.g. private mode); the session lasts until reload.
+  }
+}
+
+/** Called when the API rejects the stored token, so the app can show the login screen. */
+export function onUnauthorized(handler) {
+  unauthorizedHandler = handler
+}
+
 export class ApiError extends Error {
   constructor(message, status, data = null) {
     super(message)
@@ -30,6 +55,10 @@ export async function apiRequest(path, options = {}) {
   const headers = {
     Accept: 'application/json',
   }
+  const token = getToken()
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
@@ -56,6 +85,10 @@ export async function apiRequest(path, options = {}) {
   const data = contentType.includes('application/json')
     ? await response.json().catch(() => null)
     : null
+
+  if (response.status === 401 && token && unauthorizedHandler) {
+    unauthorizedHandler()
+  }
 
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`

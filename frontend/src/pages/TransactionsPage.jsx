@@ -88,7 +88,7 @@ export default function TransactionsPage({ refreshSignal }) {
           />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="responsive-table">
               <thead>
                 <tr>
                   <th>Product &amp; Variant</th>
@@ -98,6 +98,7 @@ export default function TransactionsPage({ refreshSignal }) {
                   <th>Resulting Stock</th>
                   <th>Supplier</th>
                   <th>Date &amp; Time</th>
+                  <th>Recorded By</th>
                   <th>Notes</th>
                 </tr>
               </thead>
@@ -115,35 +116,36 @@ export default function TransactionsPage({ refreshSignal }) {
 
                   return (
                     <tr key={tx.id}>
-                      <td>
+                      <td className="cell-primary" data-label="Product & Variant">
                         <strong>{tx.product_name}</strong>
-                        <div className="muted" style={{ fontSize: 12 }}>
+                        <div className="cell-sub">
                           {formatVariantLabel(tx)}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Type">
                         <StatusBadge variant={badgeVariant}>
                           {tx.transaction_type}
                         </StatusBadge>
                       </td>
-                      <td className="mono">
+                      <td className="mono" data-label="Quantity">
                         {delta > 0 ? '+' : ''}
                         {formatQty(delta)} {tx.unit_abbreviation || ''}
                       </td>
-                      <td className="mono">
+                      <td className="mono" data-label="Previous Stock">
                         {formatQty(previousStock)} {tx.unit_abbreviation || ''}
                       </td>
-                      <td className="mono">
+                      <td className="mono" data-label="Resulting Stock">
                         <strong>
                           {formatQty(balanceAfter)}{' '}
                           {tx.unit_abbreviation || ''}
                         </strong>
                       </td>
-                      <td>{tx.supplier_name || '—'}</td>
-                      <td style={{ fontSize: 12.5 }}>
+                      <td data-label="Supplier">{tx.supplier_name || '—'}</td>
+                      <td data-label="Date & Time" style={{ fontSize: 12.5 }}>
                         {formatDateTime(tx.created_at)}
                       </td>
-                      <td>{tx.notes || '—'}</td>
+                      <td data-label="Recorded By">{tx.created_by_name || 'MCP / system'}</td>
+                      <td data-label="Notes">{tx.notes || '—'}</td>
                     </tr>
                   )
                 })}

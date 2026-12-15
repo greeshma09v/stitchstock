@@ -207,6 +207,7 @@ def _serialize_transaction(tx: StockTransactionResponse) -> dict[str, Any]:
         "unit": tx.unit_abbreviation,
         "supplier_name": tx.supplier_name,
         "notes": tx.notes,
+        "recorded_by": tx.created_by_name or "MCP / system",
         "timestamp": tx.created_at.isoformat(),
     }
 
@@ -645,7 +646,12 @@ def main() -> None:
     else:
         import uvicorn
 
-        http_app = create_mcp_http_app(streamable_http_path="/mcp")
+        from app.mcp.auth import MCPApiKeyMiddleware
+
+        http_app = MCPApiKeyMiddleware(
+            create_mcp_http_app(streamable_http_path="/mcp"),
+            settings.MCP_API_KEY,
+        )
         uvicorn.run(http_app, host=args.host, port=args.port)
 
 

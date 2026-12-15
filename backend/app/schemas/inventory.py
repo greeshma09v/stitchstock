@@ -100,6 +100,8 @@ class StockTransactionResponse(BaseModel):
     quantity_delta: Decimal
     balance_after: Decimal
     notes: str | None = None
+    created_by_id: int | None = None
+    created_by_name: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import require_owner
 from app.db.database import get_db
 from app.schemas.product import (
     ProductCreate,
@@ -15,13 +16,15 @@ from app.schemas.product import (
 )
 from app.services import product_service
 
+OWNER_ONLY = [Depends(require_owner)]
+
 router = APIRouter(
     prefix="/products",
     tags=["Products"],
 )
 
 
-@router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED, dependencies=OWNER_ONLY)
 def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     return product_service.create_product(db, product)
 
@@ -52,7 +55,7 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
     return product_service.get_product(db, product_id)
 
 
-@router.put("/{product_id}", response_model=ProductResponse)
+@router.put("/{product_id}", response_model=ProductResponse, dependencies=OWNER_ONLY)
 def update_product(
     product_id: int,
     product_data: ProductUpdate,
@@ -61,7 +64,7 @@ def update_product(
     return product_service.update_product(db, product_id, product_data)
 
 
-@router.delete("/{product_id}")
+@router.delete("/{product_id}", dependencies=OWNER_ONLY)
 def delete_product(product_id: int, db: Session = Depends(get_db)):
     return product_service.delete_or_deactivate_product(db, product_id)
 
@@ -70,6 +73,7 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     "/{product_id}/variants",
     response_model=ProductVariantResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=OWNER_ONLY,
 )
 def add_variant(
     product_id: int,
@@ -79,7 +83,7 @@ def add_variant(
     return product_service.add_variant(db, product_id, variant_data)
 
 
-@router.put("/variants/{variant_id}", response_model=ProductVariantResponse)
+@router.put("/variants/{variant_id}", response_model=ProductVariantResponse, dependencies=OWNER_ONLY)
 def update_variant(
     variant_id: int,
     variant_data: ProductVariantUpdate,
@@ -88,7 +92,7 @@ def update_variant(
     return product_service.update_variant(db, variant_id, variant_data)
 
 
-@router.delete("/variants/{variant_id}")
+@router.delete("/variants/{variant_id}", dependencies=OWNER_ONLY)
 def delete_variant(variant_id: int, db: Session = Depends(get_db)):
     return product_service.delete_or_deactivate_variant(db, variant_id)
 
@@ -97,6 +101,7 @@ def delete_variant(variant_id: int, db: Session = Depends(get_db)):
     "/variants/{variant_id}/packaging",
     response_model=ProductPackagingResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=OWNER_ONLY,
 )
 def add_packaging(
     variant_id: int,
@@ -106,7 +111,7 @@ def add_packaging(
     return product_service.add_packaging(db, variant_id, packaging_data)
 
 
-@router.put("/packaging/{packaging_id}", response_model=ProductPackagingResponse)
+@router.put("/packaging/{packaging_id}", response_model=ProductPackagingResponse, dependencies=OWNER_ONLY)
 def update_packaging(
     packaging_id: int,
     packaging_data: ProductPackagingUpdate,
@@ -115,6 +120,6 @@ def update_packaging(
     return product_service.update_packaging(db, packaging_id, packaging_data)
 
 
-@router.delete("/packaging/{packaging_id}")
+@router.delete("/packaging/{packaging_id}", dependencies=OWNER_ONLY)
 def delete_packaging(packaging_id: int, db: Session = Depends(get_db)):
     return product_service.delete_packaging(db, packaging_id)

@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Edit2, Eye, FolderPlus, Plus, Search, Trash2 } from 'lucide-react'
 import { stitchstockApi } from '../api/stitchstockApi'
+import { useAuth } from '../auth/AuthContext'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import {
   EmptyState,
   ErrorAlert,
@@ -26,12 +28,15 @@ const EMPTY_FORM = {
 }
 
 export default function ProductsPage({ refreshSignal, onDataChanged }) {
+  const { isOwner } = useAuth()
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [units, setUnits] = useState([])
   const [suppliers, setSuppliers] = useState([])
 
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search)
+  const requestSeq = useRef(0)
   const [categoryFilter, setCategoryFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -51,27 +56,30 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
   const [savingCategory, setSavingCategory] = useState(false)
 
   const loadData = useCallback(async () => {
+    const seq = ++requestSeq.current
     setError('')
     try {
       const [prodData, catData, unitData, supData] = await Promise.all([
         stitchstockApi.getProducts({
-          search: search.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
           categoryId: categoryFilter || undefined,
         }),
         stitchstockApi.getCategories(false),
         stitchstockApi.getUnits(false),
         stitchstockApi.getSuppliers({ activeOnly: false }),
       ])
+      if (seq !== requestSeq.current) return // a newer search already replied
       setProducts(prodData)
       setCategories(catData)
       setUnits(unitData)
       setSuppliers(supData)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err.message || 'Failed to load products.')
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
-  }, [search, categoryFilter])
+  }, [debouncedSearch, categoryFilter])
 
   useEffect(() => {
     loadData()
@@ -222,24 +230,26 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
               </select>
             </div>
 
-            <div className="row-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setCategoryModalOpen(true)}
-              >
-                <FolderPlus size={16} />
-                <span>Add Category</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={openCreateModal}
-              >
-                <Plus size={16} />
-                <span>Add Product</span>
-              </button>
-            </div>
+            {isOwner ? (
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setCategoryModalOpen(true)}
+                >
+                  <FolderPlus size={16} />
+                  <span>Add Category</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={openCreateModal}
+                >
+                  <Plus size={16} />
+                  <span>Add Product</span>
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -252,7 +262,7 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
           />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="responsive-table">
               <thead>
                 <tr>
                   <th>Product</th>
@@ -268,31 +278,31 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
               <tbody>
                 {products.map((product) => (
                   <tr key={product.id}>
-                    <td>
+                    <td className="cell-primary" data-label="Product">
                       <strong>{product.name}</strong>
                       {product.description ? (
-                        <div className="muted" style={{ fontSize: 12 }}>
+                        <div className="cell-sub">
                           {product.description}
                         </div>
                       ) : null}
                     </td>
-                    <td className="mono">{product.sku || '—'}</td>
-                    <td>{product.category?.name || '—'}</td>
-                    <td>
+                    <td className="mono" data-label="SKU">{product.sku || '—'}</td>
+                    <td data-label="Category">{product.category?.name || '—'}</td>
+                    <td data-label="Unit">
                       {product.base_unit
                         ? `${product.base_unit.name} (${product.base_unit.abbreviation})`
                         : '—'}
                     </td>
-                    <td>{product.supplier?.name || '—'}</td>
-                    <td>{product.variants?.length || 0}</td>
-                    <td>
+                    <td data-label="Supplier">{product.supplier?.name || '—'}</td>
+                    <td data-label="Variants">{product.variants?.length || 0}</td>
+                    <td data-label="Status">
                       <StatusBadge
                         variant={product.is_active ? 'success' : 'neutral'}
                       >
                         {product.is_active ? 'Active' : 'Inactive'}
                       </StatusBadge>
                     </td>
-                    <td>
+                    <td className="cell-actions" data-label="Actions">
                       <div className="row-actions">
                         <button
                           type="button"
@@ -302,22 +312,26 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
                           <Eye size={13} />
                           <span>Details</span>
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => openEditModal(product)}
-                        >
-                          <Edit2 size={13} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          onClick={() => setDeleteTarget(product)}
-                        >
-                          <Trash2 size={13} />
-                          <span>Delete</span>
-                        </button>
+                        {isOwner ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => openEditModal(product)}
+                            >
+                              <Edit2 size={13} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger-outline btn-sm"
+                              onClick={() => setDeleteTarget(product)}
+                            >
+                              <Trash2 size={13} />
+                              <span>Delete</span>
+                            </button>
+                          </>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -595,7 +609,7 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
               </div>
               {detailProduct.variants?.length ? (
                 <div className="table-wrap">
-                  <table>
+                  <table className="responsive-table">
                     <thead>
                       <tr>
                         <th>ID</th>
@@ -608,14 +622,14 @@ export default function ProductsPage({ refreshSignal, onDataChanged }) {
                     <tbody>
                       {detailProduct.variants.map((variant) => (
                         <tr key={variant.id}>
-                          <td className="mono">#{variant.id}</td>
-                          <td>{formatVariantLabel(variant)}</td>
-                          <td className="mono">{variant.sku || '—'}</td>
-                          <td className="mono">
+                          <td className="mono cell-primary" data-label="ID">#{variant.id}</td>
+                          <td data-label="Variant">{formatVariantLabel(variant)}</td>
+                          <td className="mono" data-label="SKU">{variant.sku || '—'}</td>
+                          <td className="mono" data-label="On Hand">
                             {formatQty(variant.inventory?.quantity_on_hand)}{' '}
                             {detailProduct.base_unit?.abbreviation || ''}
                           </td>
-                          <td className="mono">
+                          <td className="mono" data-label="Min Stock">
                             {formatQty(variant.inventory?.min_stock_level)}{' '}
                             {detailProduct.base_unit?.abbreviation || ''}
                           </td>

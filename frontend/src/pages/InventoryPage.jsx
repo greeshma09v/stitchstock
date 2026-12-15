@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Search, SlidersHorizontal } from 'lucide-react'
 import { stitchstockApi } from '../api/stitchstockApi'
+import { useAuth } from '../auth/AuthContext'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import {
   EmptyState,
   ErrorAlert,
@@ -14,11 +16,15 @@ import {
 } from '../components/UiComponents'
 
 export default function InventoryPage({ refreshSignal, onDataChanged }) {
+  const { isOwner } = useAuth()
   const [items, setItems] = useState([])
   const [categories, setCategories] = useState([])
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
-  const [lowStockOnly, setLowStockOnly] = useState(false)
+  const [searchParams] = useSearchParams()
+  const [lowStockOnly, setLowStockOnly] = useState(searchParams.get('low') === '1')
+  const debouncedSearch = useDebouncedValue(search)
+  const requestSeq = useRef(0)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,25 +35,28 @@ export default function InventoryPage({ refreshSignal, onDataChanged }) {
   const [savingThreshold, setSavingThreshold] = useState(false)
 
   const loadInventory = useCallback(async () => {
+    const seq = ++requestSeq.current
     setError('')
     try {
       const [invData, catData] = await Promise.all([
         stitchstockApi.getInventory({
-          search: search.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
           categoryId: categoryFilter || undefined,
           lowStockOnly,
           activeOnly: true,
         }),
         stitchstockApi.getCategories(false),
       ])
+      if (seq !== requestSeq.current) return // a newer search already replied
       setItems(invData)
       setCategories(catData)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err.message || 'Failed to load inventory.')
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
-  }, [search, categoryFilter, lowStockOnly])
+  }, [debouncedSearch, categoryFilter, lowStockOnly])
 
   useEffect(() => {
     loadInventory()
@@ -116,15 +125,7 @@ export default function InventoryPage({ refreshSignal, onDataChanged }) {
                 ))}
               </select>
 
-              <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontWeight: 550,
-                  cursor: 'pointer',
-                }}
-              >
+              <label className="checkbox-label">
                 <input
                   type="checkbox"
                   checked={lowStockOnly}
@@ -149,7 +150,7 @@ export default function InventoryPage({ refreshSignal, onDataChanged }) {
           />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="responsive-table">
               <thead>
                 <tr>
                   <th>Product</th>
@@ -177,45 +178,47 @@ export default function InventoryPage({ refreshSignal, onDataChanged }) {
                       key={item.variant_id}
                       className={item.is_low_stock ? 'row-low-stock' : ''}
                     >
-                      <td>
+                      <td className="cell-primary" data-label="Product">
                         <strong>{item.product_name}</strong>
-                        <div className="muted" style={{ fontSize: 12 }}>
+                        <div className="cell-sub">
                           {item.category_name || '—'}
                           {item.supplier_name ? ` · ${item.supplier_name}` : ''}
                         </div>
                       </td>
-                      <td>{formatVariantLabel(item)}</td>
-                      <td className="mono">
+                      <td data-label="Variant">{formatVariantLabel(item)}</td>
+                      <td className="mono" data-label="SKU">
                         {item.variant_sku || item.product_sku || '—'}
                       </td>
-                      <td className="mono">
+                      <td className="mono" data-label="Available Stock">
                         <strong>{formatQty(item.quantity_on_hand)}</strong>
                       </td>
-                      <td>
+                      <td data-label="Unit">
                         {item.unit_name
                           ? `${item.unit_name} (${item.unit_abbreviation || ''})`
                           : item.unit_abbreviation || '—'}
                       </td>
-                      <td className="mono">
+                      <td className="mono" data-label="Min Threshold">
                         {formatQty(item.min_stock_level)}
                       </td>
-                      <td>
+                      <td data-label="Status">
                         <StatusBadge variant={statusBadge.variant}>
                           {statusBadge.label}
                         </StatusBadge>
                       </td>
-                      <td>
+                      <td className="cell-actions" data-label="Actions">
                         <div className="row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => openThresholdModal(item)}
-                          >
-                            <SlidersHorizontal size={13} />
-                            <span>Threshold</span>
-                          </button>
+                          {isOwner ? (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => openThresholdModal(item)}
+                            >
+                              <SlidersHorizontal size={13} />
+                              <span>Threshold</span>
+                            </button>
+                          ) : null}
                           <Link
-                            to={`/stock?variantId=${item.variant_id}`}
+                            to={`/stock?variantId=${item.variant_id}&tab=in`}
                             className="btn btn-secondary btn-sm"
                           >
                             Move Stock

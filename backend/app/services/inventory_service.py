@@ -138,6 +138,8 @@ def _to_transaction_response(tx: StockTransaction) -> StockTransactionResponse:
         quantity_delta=_q3(tx.quantity_delta),
         balance_after=_q3(tx.balance_after),
         notes=tx.notes,
+        created_by_id=tx.created_by_id,
+        created_by_name=tx.created_by.display_name if tx.created_by else None,
         created_at=tx.created_at,
     )
 
@@ -251,7 +253,9 @@ def update_min_stock_level(
     return get_variant_inventory(db, variant_id)
 
 
-def stock_in(db: Session, data: StockInRequest) -> InventoryDetailResponse:
+def stock_in(
+    db: Session, data: StockInRequest, *, actor_id: int | None = None
+) -> InventoryDetailResponse:
     variant = _get_variant_or_404(db, data.variant_id)
     supplier_id = data.supplier_id if data.supplier_id is not None else variant.product.supplier_id
 
@@ -280,13 +284,16 @@ def stock_in(db: Session, data: StockInRequest) -> InventoryDetailResponse:
             quantity_delta=delta,
             balance_after=new_balance,
             notes=data.notes,
+            created_by_id=actor_id,
         )
     )
     db.commit()
     return get_variant_inventory(db, data.variant_id)
 
 
-def stock_out(db: Session, data: StockOutRequest) -> InventoryDetailResponse:
+def stock_out(
+    db: Session, data: StockOutRequest, *, actor_id: int | None = None
+) -> InventoryDetailResponse:
     _get_variant_or_404(db, data.variant_id)
     delta_mag = _resolve_base_quantity(
         db,
@@ -315,13 +322,16 @@ def stock_out(db: Session, data: StockOutRequest) -> InventoryDetailResponse:
             quantity_delta=-delta_mag,
             balance_after=new_balance,
             notes=data.notes,
+            created_by_id=actor_id,
         )
     )
     db.commit()
     return get_variant_inventory(db, data.variant_id)
 
 
-def adjust_stock(db: Session, data: StockAdjustRequest) -> InventoryDetailResponse:
+def adjust_stock(
+    db: Session, data: StockAdjustRequest, *, actor_id: int | None = None
+) -> InventoryDetailResponse:
     _get_variant_or_404(db, data.variant_id)
     inventory = _get_or_create_inventory_locked(db, data.variant_id)
 
@@ -342,6 +352,7 @@ def adjust_stock(db: Session, data: StockAdjustRequest) -> InventoryDetailRespon
                 quantity_delta=delta,
                 balance_after=target_qty,
                 notes=data.notes or "Manual inventory adjustment",
+                created_by_id=actor_id,
             )
         )
 
@@ -363,6 +374,7 @@ def list_transactions(
 
     query = db.query(StockTransaction).options(
         joinedload(StockTransaction.supplier),
+        joinedload(StockTransaction.created_by),
         joinedload(StockTransaction.variant)
         .joinedload(ProductVariant.product)
         .joinedload(Product.base_unit),

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Boxes,
   Package,
   Truck,
@@ -62,26 +64,54 @@ export default function DashboardPage({ refreshSignal }) {
 
       <div className="stats-grid">
         <StatCard
-          label="Total Products"
+          label="Products"
           value={data.products.length}
           icon={Package}
+          to="/products"
         />
         <StatCard
-          label="Active Inventory Variants"
+          label="Stock Lines"
           value={data.inventory.length}
+          hint="Active variants tracked"
           icon={Boxes}
+          to="/inventory"
         />
         <StatCard
-          label="Low Stock Items"
+          label="Low Stock"
           value={data.lowStock.length}
+          hint={data.lowStock.length > 0 ? 'Need restocking' : 'All healthy'}
           icon={AlertTriangle}
           tone={data.lowStock.length > 0 ? 'danger' : 'primary'}
+          to="/inventory?low=1"
         />
         <StatCard
-          label="Total Suppliers"
+          label="Suppliers"
           value={data.suppliers.length}
           icon={Truck}
+          tone="accent"
+          to="/suppliers"
         />
+      </div>
+
+      <div className="quick-actions">
+        <Link to="/stock?tab=in" className="quick-action">
+          <span className="quick-action-icon in">
+            <ArrowDownLeft size={18} />
+          </span>
+          <span>
+            Stock In
+            <small>Receive material</small>
+          </span>
+        </Link>
+        <Link to="/stock?tab=out" className="quick-action">
+          <span className="quick-action-icon out">
+            <ArrowUpRight size={18} />
+          </span>
+          <span>
+            Stock Out
+            <small>Issue or sell</small>
+          </span>
+        </Link>
       </div>
 
       <div className="two-col-grid">
@@ -105,7 +135,7 @@ export default function DashboardPage({ refreshSignal }) {
             />
           ) : (
             <div className="table-wrap">
-              <table>
+              <table className="responsive-table">
                 <thead>
                   <tr>
                     <th>Product</th>
@@ -118,11 +148,11 @@ export default function DashboardPage({ refreshSignal }) {
                 <tbody>
                   {data.lowStock.slice(0, 8).map((item) => (
                     <tr key={item.variant_id} className="row-low-stock">
-                      <td>
+                      <td className="cell-primary" data-label="Product">
                         <strong>{item.product_name}</strong>
                       </td>
-                      <td>{formatVariantLabel(item)}</td>
-                      <td>
+                      <td data-label="Variant">{formatVariantLabel(item)}</td>
+                      <td data-label="Available">
                         <StatusBadge
                           variant={
                             Number(item.quantity_on_hand) === 0
@@ -134,13 +164,13 @@ export default function DashboardPage({ refreshSignal }) {
                           {item.unit_abbreviation || ''}
                         </StatusBadge>
                       </td>
-                      <td>
+                      <td data-label="Threshold">
                         {formatQty(item.min_stock_level)}{' '}
                         {item.unit_abbreviation || ''}
                       </td>
-                      <td>
+                      <td className="cell-actions" data-label="Action">
                         <Link
-                          to={`/stock?variantId=${item.variant_id}`}
+                          to={`/stock?variantId=${item.variant_id}&tab=in`}
                           className="btn btn-primary btn-sm"
                         >
                           Restock
@@ -174,7 +204,7 @@ export default function DashboardPage({ refreshSignal }) {
             />
           ) : (
             <div className="table-wrap">
-              <table>
+              <table className="responsive-table">
                 <thead>
                   <tr>
                     <th>Product</th>
@@ -196,27 +226,27 @@ export default function DashboardPage({ refreshSignal }) {
                       Number(tx.quantity_delta) > 0 ? '+' : ''
                     return (
                       <tr key={tx.id}>
-                        <td>
+                        <td className="cell-primary" data-label="Product">
                           <strong>{tx.product_name}</strong>
-                          <div className="muted" style={{ fontSize: 12 }}>
+                          <div className="cell-sub">
                             {formatVariantLabel(tx)}
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Type">
                           <StatusBadge variant={badgeType}>
                             {tx.transaction_type}
                           </StatusBadge>
                         </td>
-                        <td className="mono">
+                        <td className="mono" data-label="Delta">
                           {deltaPrefix}
                           {formatQty(tx.quantity_delta)}{' '}
                           {tx.unit_abbreviation || ''}
                         </td>
-                        <td className="mono">
+                        <td className="mono" data-label="Balance">
                           {formatQty(tx.balance_after)}{' '}
                           {tx.unit_abbreviation || ''}
                         </td>
-                        <td style={{ fontSize: 12.5 }}>
+                        <td data-label="When" style={{ fontSize: 12.5 }}>
                           {formatDateTime(tx.created_at)}
                         </td>
                       </tr>
